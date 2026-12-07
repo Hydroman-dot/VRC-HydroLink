@@ -16,6 +16,8 @@ public sealed class WebSocketSource(string name, Uri uri, Settings settings, IDa
             using var ws = new ClientWebSocket();
             ws.Options.KeepAliveInterval = Id == "VRCOSC" ? Timeout.InfiniteTimeSpan : TimeSpan.FromSeconds(20);
             using var connection = CancellationTokenSource.CreateLinkedTokenSource(token);
+            VrtiControl? control = null;
+            IDisposable? commands = null;
             Task heartbeat = Task.CompletedTask;
             try
             {
@@ -29,6 +31,22 @@ public sealed class WebSocketSource(string name, Uri uri, Settings settings, IDa
                     await Send(ws, new { command = "GetTreadmillState" }, token);
                     await Send(ws, new { command = "GetStatistics" }, token);
                     await Send(ws, new { command = "GetAutoWalkSettings" }, token);
+                    control = new VrtiControl(frame =>
+                    {
+                        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(connection.Token);
+                        deadline.CancelAfter(TimeSpan.FromSeconds(2));
+                        Send(ws, frame, deadline.Token).GetAwaiter().GetResult();
+                    });
+                    commands = bus.Subscribe("vrti/command", request =>
+                    {
+                        var body = request.Value;
+                        if (!body.TryGetProperty("refId", out var id) || !Guid.TryParse(id.GetString(), out var reference)) return;
+                        var reply = "vrti/result/" + reference;
+                        string status;
+                        try { status = control.Execute(body.GetProperty("command").GetString()!, body.GetProperty("payload"), reference.ToString()); }
+                        catch (Exception ex) { bus.Publish(reply, new { ok = false, message = ex.Message }, Id); return; }
+                        bus.Publish(reply, new { ok = true, message = status }, Id);
+                    });
                 }
                 if (Id == "HypeRate")
                 {
@@ -52,13 +70,26 @@ public sealed class WebSocketSource(string name, Uri uri, Settings settings, IDa
                     if (result.MessageType != WebSocketMessageType.Text) continue;
                     failures = 0;
                     bus.Publish("provider/" + Id + "/status", "connected", Id);
-                    try { Telemetry.Parse(Id, Encoding.UTF8.GetString(message.ToArray()), bus, Id == settings.MovementSource || Id == settings.HeartSource, settings.VrtiTimeMilliseconds); }
+                    try {
+                        if (control != null)
+                        {
+                            using var packet = JsonDocument.Parse(message.ToArray());
+                            var root = packet.RootElement;
+                            if (root.TryGetProperty("event", out var evt) && evt.GetString() == "TreadmillStateUpdated")
+                            {
+                                var payload = root.GetProperty("payload");
+                                var state = payload.ValueKind == JsonValueKind.String ? JsonSerializer.Deserialize<JsonElement>(payload.GetString()!) : payload;
+                                control.Observe(state);
+                                bus.Publish("vrti/state", state, Id);
+                            }
+                        }
+                        Telemetry.Parse(Id, Encoding.UTF8.GetString(message.ToArray()), bus, Id == settings.MovementSource || Id == settings.HeartSource, settings.VrtiTimeMilliseconds); }
                     catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException) { Log(Id + ": ungültige Nachricht übersprungen"); }
                 }
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested) { break; }
             catch (Exception ex) { failures = Math.Min(failures + 1, 5); Log(Id + ": getrennt (" + ex.GetType().Name + ") · automatische Wiederverbindung" ); }
-            finally { bus.Publish("provider/" + Id + "/status", "disconnected", Id); await connection.CancelAsync(); try { await heartbeat; } catch (OperationCanceledException) { } catch (WebSocketException) { } }
+            finally { commands?.Dispose(); if (control != null) bus.Publish("vrti/state", new { connected = false }, Id); bus.Publish("provider/" + Id + "/status", "disconnected", Id); await connection.CancelAsync(); try { await heartbeat; } catch (OperationCanceledException) { } catch (WebSocketException) { } }
             await Task.Delay(Id == "Pulsoid" ? Math.Min(30000, 1000 * (1 << failures)) : 3000, token);
         }
     }

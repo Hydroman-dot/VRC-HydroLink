@@ -2,7 +2,7 @@
 
 **Unified VRChat OSC, fitness, haptics and hardware bridge.**
 
-Native Windows-App mit WPF und .NET 8. **Der Quellstand 0.17.8 ist eine Entwicklungsvorschau. Vollständige Funktionsgleichheit mit den Originaltools ist noch nicht erreicht.** Alle offenen Originalfunktionen bleiben Ziel der Migration: [Funktionsvergleich](docs/FEATURE-PARITY.md).
+Native Windows-App mit WPF und .NET 8. **Der Quellstand 0.17.9 ist eine Entwicklungsvorschau. Vollständige Funktionsgleichheit mit den Originaltools ist noch nicht erreicht.** Alle offenen Originalfunktionen bleiben Ziel der Migration: [Funktionsvergleich](docs/FEATURE-PARITY.md).
 
 ## Projekt und Entwicklungsstand
 
@@ -120,6 +120,10 @@ Verbindungen, OSCQuery, Programme und Plugins sind Unterreiter in **Einstellunge
 ### Bluetooth-Puls (0.16.0, H9Z-Praxistest ausstehend)
 
 Direkte Windows-BLE-Pulsquelle unter **Einstellungen → Bluetooth-Puls**, vorbereitet für Coospo H9Z. Eigene Geräteauswahl, Wiederverbindung und alle neun VRCOSC-Pulsparameter einschließlich Legacy-Ziffern, Glättung, Mittelwert, Normalisierung und Beat-Modi. Standardmäßig nicht aktiviert; kein automatischer Unity-Import. [Einrichtung, Parameter und Testgrenzen](docs/BLUETOOTH-HEARTRATE.md). Windows 10 ab Version 2004 / Windows 11 erforderlich.
+
+### Threadmill
+
+Unter **Threadmill → VRTI verbinden** kannst du das Laufband steuern. Bei stehendem Band wählt „Tempo übernehmen“ die Geschwindigkeit vor. „Start“ setzt das Band in Bewegung. Das Höchsttempo beträgt 6 km/h. Plugins verwenden dieselben Befehle. [Schnittstelle für VRTI und Alexa-Plugins](docs/VRTI-PLUGIN-API.md)
 
 ### VRTI-Zeiteinheit (0.16.4)
 

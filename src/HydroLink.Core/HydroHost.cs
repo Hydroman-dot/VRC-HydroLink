@@ -97,6 +97,7 @@ public sealed class HydroHost : IAsyncDisposable
             var selection = JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(settings))!;
             selection.Fitness = desired.Contains("fitness"); selection.HeartRate = desired.Contains("heartrate"); selection.WindForce = desired.Contains("windforce"); selection.OscHub = desired.Contains("osc"); selection.RouterEnabled = desired.Contains("osc-router"); selection.Haptics = desired.Contains("haptics");
             var required = RequiredSources(selection).ToHashSet();
+            if (desired.Contains("threadmill")) required.Add("VRTI");
             if(Plugins?.RequiresOsc == true) required.Add("osc");
             var additions = new List<IComponent>();
             try

@@ -20,6 +20,7 @@ if(args.Contains("--listen-headpad")) {
 }
 int checks = 0;
 void Check(bool condition, string name) { if (!condition) throw new Exception("FAIL: " + name); Console.WriteLine("PASS: " + name); checks++; }
+if (args.Contains("--vrti-only")) { VrtiChecks.Run(Check); return; }
 if (args.Contains("--mqtt-only")) { await HomeAssistantChecks.Run(Check); Console.WriteLine($"FINAL: {checks} MQTT checks passed."); return; }
 if (args.Contains("--gates-only")) { await AvatarGateChecks.Run(Check); Console.WriteLine($"FINAL: {checks} gate checks passed."); return; }
 if (args.Contains("--router-only")) { await RouterChecks.Run(Check); Console.WriteLine($"FINAL: {checks} router checks passed."); return; }
@@ -264,6 +265,7 @@ using (var accepted = new HttpClient(new CompanionReply(true)) { BaseAddress = n
     Check(await HealthSync.SyncAsync(syncSettings, accepted, default) == 1 && !File.Exists(queued), "confirmed health upload removes only acknowledged queue file");
 await ExplorerChecks.Run(Check, args.Contains("--network"));
 await UniversalChecks.Run(Check, args.Contains("--network"));
+VrtiChecks.Run(Check);
 await ToyChecks.Run(Check, args.Contains("--network"));
 await AdditionalToyChecks.Run(Check);
 await WizardSyncChecks.Run(Check, args.Contains("--network"));
